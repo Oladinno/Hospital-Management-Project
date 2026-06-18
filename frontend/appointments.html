@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Appointments - Hospital Management System</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body onload="requireAuth()">
+  <div class="container-fluid">
+    <div class="row">
+      <div class="col-md-2 sidebar p-0"><div class="p-3 text-white text-center border-bottom border-secondary"><h5>HMS</h5><small id="sidebarUser" class="d-block mt-1"></small></div>
+        <nav class="nav flex-column mt-2">
+          <a class="nav-link" href="dashboard.html"><i class="bi bi-speedometer2"></i>Dashboard</a>
+          <a class="nav-link" href="patients.html"><i class="bi bi-people"></i>Patients</a>
+          <a class="nav-link" href="doctors.html"><i class="bi bi-person-badge"></i>Doctors</a>
+          <a class="nav-link active" href="appointments.html"><i class="bi bi-calendar-check"></i>Appointments</a>
+          <a class="nav-link" href="medical-records.html"><i class="bi bi-file-medical"></i>Medical Records</a>
+          <a class="nav-link" href="prescriptions.html"><i class="bi bi-capsule"></i>Prescriptions</a>
+          <a class="nav-link" href="billing.html"><i class="bi bi-credit-card"></i>Billing</a>
+          <a class="nav-link" href="reports.html"><i class="bi bi-graph-up"></i>Reports</a>
+          <a class="nav-link text-danger" href="#" onclick="logout()"><i class="bi bi-box-arrow-left"></i>Logout</a>
+        </nav>
+      </div>
+      <div class="col-md-10 main-content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+          <h3>Appointment Scheduling</h3>
+          <button class="btn btn-primary" onclick="openModal('apptModal')"><i class="bi bi-plus-lg"></i> Schedule Appointment</button>
+        </div>
+        <div id="alertContainer"></div>
+        <div class="card">
+          <div class="card-body">
+            <div class="table-responsive">
+              <table class="table table-hover" id="apptTable"><thead></thead><tbody></tbody></table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="apptModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title">Schedule Appointment</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <form id="apptForm">
+            <div class="mb-3"><label class="form-label">Patient</label><select class="form-select" id="a_patient"></select></div>
+            <div class="mb-3"><label class="form-label">Doctor</label><select class="form-select" id="a_doctor"></select></div>
+            <div class="mb-3"><label class="form-label">Appointment Date</label><input type="date" class="form-control" id="a_date" required></div>
+            <div class="mb-3"><label class="form-label">Appointment Time</label><input type="time" class="form-control" id="a_time" required></div>
+            <div class="mb-3"><label class="form-label">Reason</label><textarea class="form-control" id="a_reason" rows="2"></textarea></div>
+          </form>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button class="btn btn-primary" onclick="saveAppt()">Schedule</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="assets/js/main.js"></script>
+  <script>
+    const columns = [
+      { key: 'appointment_id', label: 'ID' },
+      { key: 'patient_name', label: 'Patient' },
+      { key: 'doctor_name', label: 'Doctor' },
+      { key: 'appointment_date', label: 'Date' },
+      { key: 'appointment_time', label: 'Time', render: v => v ? v.substring(0,5) : '' },
+      { key: 'status', label: 'Status', render: v => {
+        const map = { scheduled:'info', checked_in:'primary', in_progress:'warning', completed:'success', cancelled:'danger', no_show:'secondary' };
+        return `<span class="badge bg-${map[v] || 'secondary'}">${v}</span>`;
+      }}
+    ];
+
+    async function loadAppts() {
+      try {
+        const data = await apiFetch('/appointments');
+        renderTable(data, columns, 'apptTable');
+      } catch (e) { showAlert(e.message, 'danger'); }
+    }
+
+    async function loadSelects() {
+      try {
+        const [pats, docs] = await Promise.all([apiFetch('/patients'), apiFetch('/doctors')]);
+        populateSelect('a_patient', pats, 'patient_id', r => `${r.first_name} ${r.last_name} (#${r.patient_id})`);
+        populateSelect('a_doctor',  docs, 'doctor_id', 'full_name');
+      } catch (e) { console.error(e); }
+    }
+
+    async function saveAppt() {
+      const body = {
+        patient_id: parseInt(document.getElementById('a_patient').value),
+        doctor_id: parseInt(document.getElementById('a_doctor').value),
+        appointment_date: document.getElementById('a_date').value,
+        appointment_time: document.getElementById('a_time').value,
+        reason: document.getElementById('a_reason').value
+      };
+      if (!body.patient_id || !body.doctor_id) return showAlert('Please select patient and doctor.', 'warning');
+      try {
+        await apiFetch('/appointments', { method: 'POST', body: JSON.stringify(body) });
+        closeModal('apptModal');
+        showAlert('Appointment scheduled!');
+        loadAppts();
+      } catch (e) { showAlert(e.message, 'danger'); }
+    }
+
+    function viewRecord(id) { showAlert('Appointment ID: ' + id, 'info'); }
+    async function deleteRecord(id) {
+      if (!confirm('Cancel this appointment?')) return;
+      try { await apiFetch('/appointments/' + id, { method: 'DELETE' }); showAlert('Appointment cancelled.'); loadAppts(); }
+      catch (e) { showAlert(e.message, 'danger'); }
+    }
+
+    loadAppts(); loadSelects();
+  </script>
+</body>
+</html>

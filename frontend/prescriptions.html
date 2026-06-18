@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Prescriptions - Hospital Management System</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body onload="requireAuth()">
+  <div class="container-fluid">
+    <div class="row">
+      <div class="col-md-2 sidebar p-0"><div class="p-3 text-white text-center border-bottom border-secondary"><h5>HMS</h5><small id="sidebarUser" class="d-block mt-1"></small></div>
+        <nav class="nav flex-column mt-2">
+          <a class="nav-link" href="dashboard.html"><i class="bi bi-speedometer2"></i>Dashboard</a>
+          <a class="nav-link" href="patients.html"><i class="bi bi-people"></i>Patients</a>
+          <a class="nav-link" href="doctors.html"><i class="bi bi-person-badge"></i>Doctors</a>
+          <a class="nav-link" href="appointments.html"><i class="bi bi-calendar-check"></i>Appointments</a>
+          <a class="nav-link" href="medical-records.html"><i class="bi bi-file-medical"></i>Medical Records</a>
+          <a class="nav-link active" href="prescriptions.html"><i class="bi bi-capsule"></i>Prescriptions</a>
+          <a class="nav-link" href="billing.html"><i class="bi bi-credit-card"></i>Billing</a>
+          <a class="nav-link" href="reports.html"><i class="bi bi-graph-up"></i>Reports</a>
+          <a class="nav-link text-danger" href="#" onclick="logout()"><i class="bi bi-box-arrow-left"></i>Logout</a>
+        </nav>
+      </div>
+      <div class="col-md-10 main-content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+          <h3>Prescription Management</h3>
+          <button class="btn btn-primary" onclick="openModal('rxModal')"><i class="bi bi-plus-lg"></i> New Prescription</button>
+        </div>
+        <div id="alertContainer"></div>
+        <div class="card">
+          <div class="card-body">
+            <div class="table-responsive">
+              <table class="table table-hover" id="rxTable"><thead></thead><tbody></tbody></table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="rxModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title">New Prescription</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <form id="rxForm">
+            <div class="row g-3 mb-3">
+              <div class="col-md-4"><label class="form-label">Patient</label><select class="form-select" id="rx_patient"></select></div>
+              <div class="col-md-4"><label class="form-label">Doctor</label><select class="form-select" id="rx_doctor"></select></div>
+              <div class="col-md-4"><label class="form-label">Issue Date</label><input type="date" class="form-control" id="rx_date" required></div>
+              <div class="col-md-6"><label class="form-label">Valid Until</label><input type="date" class="form-control" id="rx_valid"></div>
+              <div class="col-md-6"><label class="form-label">Diagnosis Ref</label><input type="text" class="form-control" id="rx_diag"></div>
+              <div class="col-12"><label class="form-label">Notes</label><textarea class="form-control" id="rx_notes" rows="2"></textarea></div>
+            </div>
+            <hr><h6>Medicines</h6>
+            <div id="medicinesContainer">
+              <div class="row g-2 mb-2 medicine-row">
+                <div class="col-3"><input type="text" class="form-control form-control-sm" placeholder="Medicine" name="med_name"></div>
+                <div class="col-2"><input type="text" class="form-control form-control-sm" placeholder="Dosage" name="med_dosage"></div>
+                <div class="col-2"><input type="text" class="form-control form-control-sm" placeholder="Frequency" name="med_freq"></div>
+                <div class="col-2"><input type="text" class="form-control form-control-sm" placeholder="Duration" name="med_dur"></div>
+                <div class="col-2"><input type="text" class="form-control form-control-sm" placeholder="Instructions" name="med_instr"></div>
+                <div class="col-1"><button class="btn btn-sm btn-danger" onclick="this.closest('.medicine-row').remove()"><i class="bi bi-x"></i></button></div>
+              </div>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-primary mt-2" onclick="addMedicineRow()">+ Add Medicine</button>
+          </form>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button class="btn btn-primary" onclick="saveRx()">Create Prescription</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="assets/js/main.js"></script>
+  <script>
+    const columns = [
+      { key: 'prescription_id', label: 'ID' },
+      { key: 'patient_name', label: 'Patient' },
+      { key: 'doctor_name', label: 'Doctor' },
+      { key: 'issued_date', label: 'Issued' },
+      { key: 'valid_until', label: 'Valid Until', render: v => v || 'N/A' }
+    ];
+
+    function addMedicineRow() {
+      const c = document.getElementById('medicinesContainer');
+      const row = document.createElement('div');
+      row.className = 'row g-2 mb-2 medicine-row';
+      row.innerHTML = `
+        <div class="col-3"><input type="text" class="form-control form-control-sm" placeholder="Medicine" name="med_name"></div>
+        <div class="col-2"><input type="text" class="form-control form-control-sm" placeholder="Dosage" name="med_dosage"></div>
+        <div class="col-2"><input type="text" class="form-control form-control-sm" placeholder="Frequency" name="med_freq"></div>
+        <div class="col-2"><input type="text" class="form-control form-control-sm" placeholder="Duration" name="med_dur"></div>
+        <div class="col-2"><input type="text" class="form-control form-control-sm" placeholder="Instructions" name="med_instr"></div>
+        <div class="col-1"><button class="btn btn-sm btn-danger" onclick="this.closest('.medicine-row').remove()"><i class="bi bi-x"></i></button></div>`;
+      c.appendChild(row);
+    }
+
+    async function loadRx() {
+      try {
+        const data = await apiFetch('/prescriptions');
+        renderTable(data, columns, 'rxTable');
+      } catch (e) { showAlert(e.message, 'danger'); }
+    }
+
+    async function loadSelects() {
+      try {
+        const [pats, docs] = await Promise.all([apiFetch('/patients'), apiFetch('/doctors')]);
+        populateSelect('rx_patient', pats, 'patient_id', r => `${r.first_name} ${r.last_name}`);
+        populateSelect('rx_doctor',  docs, 'doctor_id', 'full_name');
+      } catch (e) { console.error(e); }
+    }
+
+    async function saveRx() {
+      const items = [];
+      document.querySelectorAll('.medicine-row').forEach(row => {
+        const name = row.querySelector('[name="med_name"]').value;
+        if (name) items.push({
+          medicine_name: name,
+          dosage: row.querySelector('[name="med_dosage"]').value,
+          frequency: row.querySelector('[name="med_freq"]').value,
+          duration: row.querySelector('[name="med_dur"]').value,
+          instructions: row.querySelector('[name="med_instr"]').value
+        });
+      });
+      const body = {
+        patient_id: parseInt(document.getElementById('rx_patient').value),
+        doctor_id: parseInt(document.getElementById('rx_doctor').value),
+        issued_date: document.getElementById('rx_date').value,
+        valid_until: document.getElementById('rx_valid').value || null,
+        diagnosis_ref: document.getElementById('rx_diag').value,
+        notes: document.getElementById('rx_notes').value,
+        items
+      };
+      if (!body.patient_id || !body.doctor_id) return showAlert('Select patient and doctor.', 'warning');
+      if (items.length === 0) return showAlert('Add at least one medicine.', 'warning');
+      try {
+        await apiFetch('/prescriptions', { method: 'POST', body: JSON.stringify(body) });
+        closeModal('rxModal');
+        showAlert('Prescription created!');
+        loadRx();
+      } catch (e) { showAlert(e.message, 'danger'); }
+    }
+
+    function viewRecord(id) {
+      apiFetch('/prescriptions/' + id).then(rx => {
+        let msg = `Prescription #${rx.prescription_id} - ${rx.patient_name} (Dr. ${rx.doctor_name})\nItems:\n`;
+        if (rx.items) rx.items.forEach(i => { msg += `- ${i.medicine_name} ${i.dosage} ${i.frequency}\n`; });
+        alert(msg);
+      }).catch(e => showAlert(e.message, 'danger'));
+    }
+
+    async function deleteRecord(id) {
+      if (!confirm('Delete this prescription?')) return;
+      try { await apiFetch('/prescriptions/' + id, { method: 'DELETE' }); showAlert('Deleted.'); loadRx(); }
+      catch (e) { showAlert(e.message, 'danger'); }
+    }
+
+    loadRx(); loadSelects();
+  </script>
+</body>
+</html>

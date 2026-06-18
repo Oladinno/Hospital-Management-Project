@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Patients - Hospital Management System</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body onload="requireAuth()">
+  <div class="container-fluid">
+    <div class="row">
+      <div class="col-md-2 sidebar p-0">
+        <div class="p-3 text-white text-center border-bottom border-secondary">
+          <h5>HMS</h5>
+          <small id="sidebarUser" class="d-block mt-1"></small>
+        </div>
+        <nav class="nav flex-column mt-2">
+          <a class="nav-link" data-page="dashboard" href="dashboard.html"><i class="bi bi-speedometer2"></i>Dashboard</a>
+          <a class="nav-link active" data-page="patients" href="patients.html"><i class="bi bi-people"></i>Patients</a>
+          <a class="nav-link" data-page="doctors" href="doctors.html"><i class="bi bi-person-badge"></i>Doctors</a>
+          <a class="nav-link" data-page="appointments" href="appointments.html"><i class="bi bi-calendar-check"></i>Appointments</a>
+          <a class="nav-link" data-page="medical-records" href="medical-records.html"><i class="bi bi-file-medical"></i>Medical Records</a>
+          <a class="nav-link" data-page="prescriptions" href="prescriptions.html"><i class="bi bi-capsule"></i>Prescriptions</a>
+          <a class="nav-link" data-page="billing" href="billing.html"><i class="bi bi-credit-card"></i>Billing</a>
+          <a class="nav-link" data-page="reports" href="reports.html"><i class="bi bi-graph-up"></i>Reports</a>
+          <a class="nav-link text-danger" href="#" onclick="logout()"><i class="bi bi-box-arrow-left"></i>Logout</a>
+        </nav>
+      </div>
+      <div class="col-md-10 main-content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+          <h3>Patient Management</h3>
+          <button class="btn btn-primary" onclick="openModal('patientModal')"><i class="bi bi-plus-lg"></i> Register Patient</button>
+        </div>
+        <div id="alertContainer"></div>
+        <div class="card">
+          <div class="card-body">
+            <div class="table-responsive">
+              <table class="table table-hover" id="patientTable">
+                <thead></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="patientModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title">Register Patient</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <form id="patientForm">
+            <div class="row g-3">
+              <div class="col-md-6"><label class="form-label">First Name</label><input type="text" class="form-control" id="p_first_name" required></div>
+              <div class="col-md-6"><label class="form-label">Last Name</label><input type="text" class="form-control" id="p_last_name" required></div>
+              <div class="col-md-4"><label class="form-label">Date of Birth</label><input type="date" class="form-control" id="p_dob" required></div>
+              <div class="col-md-4"><label class="form-label">Gender</label><select class="form-select" id="p_gender"><option>Male</option><option>Female</option><option>Other</option></select></div>
+              <div class="col-md-4"><label class="form-label">Blood Group</label><input type="text" class="form-control" id="p_blood" placeholder="A+"></div>
+              <div class="col-md-6"><label class="form-label">Phone</label><input type="tel" class="form-control" id="p_phone"></div>
+              <div class="col-md-6"><label class="form-label">Email</label><input type="email" class="form-control" id="p_email"></div>
+              <div class="col-12"><label class="form-label">Address</label><textarea class="form-control" id="p_address" rows="2"></textarea></div>
+              <div class="col-md-6"><label class="form-label">Emergency Contact Name</label><input type="text" class="form-control" id="p_ec_name"></div>
+              <div class="col-md-6"><label class="form-label">Emergency Contact Phone</label><input type="tel" class="form-control" id="p_ec_phone"></div>
+            </div>
+          </form>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button class="btn btn-primary" onclick="savePatient()">Register</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="assets/js/main.js"></script>
+  <script>
+    const columns = [
+      { key: 'patient_id', label: 'ID' },
+      { key: 'first_name', label: 'First Name', render: (v, r) => `${r.first_name} ${r.last_name}` },
+      { key: 'gender', label: 'Gender' },
+      { key: 'phone', label: 'Phone' },
+      { key: 'blood_group', label: 'Blood' },
+      { key: 'created_at', label: 'Registered', render: v => formatDate(v) }
+    ];
+
+    async function loadPatients() {
+      try {
+        const data = await apiFetch('/patients');
+        renderTable(data, columns, 'patientTable');
+      } catch (e) { showAlert(e.message, 'danger'); }
+    }
+
+    async function savePatient() {
+      const body = {
+        first_name: document.getElementById('p_first_name').value,
+        last_name: document.getElementById('p_last_name').value,
+        date_of_birth: document.getElementById('p_dob').value,
+        gender: document.getElementById('p_gender').value,
+        phone: document.getElementById('p_phone').value,
+        email: document.getElementById('p_email').value,
+        address: document.getElementById('p_address').value,
+        blood_group: document.getElementById('p_blood').value,
+        emergency_contact_name: document.getElementById('p_ec_name').value,
+        emergency_contact_phone: document.getElementById('p_ec_phone').value
+      };
+      if (!body.first_name || !body.last_name || !body.date_of_birth || !body.gender) {
+        return showAlert('First name, last name, date of birth, and gender are required.', 'warning');
+      }
+      try {
+        await apiFetch('/patients', { method: 'POST', body: JSON.stringify(body) });
+        closeModal('patientModal');
+        showAlert('Patient registered successfully!');
+        loadPatients();
+      } catch (e) { showAlert(e.message, 'danger'); }
+    }
+
+    function viewRecord(id) { showAlert('Patient ID: ' + id + ' - View details coming soon.', 'info'); }
+    async function deleteRecord(id) {
+      if (!confirm('Delete this patient? This cannot be undone.')) return;
+      try {
+        await apiFetch('/patients/' + id, { method: 'DELETE' });
+        showAlert('Patient deleted.');
+        loadPatients();
+      } catch (e) { showAlert(e.message, 'danger'); }
+    }
+
+    loadPatients();
+  </script>
+</body>
+</html>

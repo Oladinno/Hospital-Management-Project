@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reports - Hospital Management System</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body onload="requireAuth()">
+  <div class="container-fluid">
+    <div class="row">
+      <div class="col-md-2 sidebar p-0"><div class="p-3 text-white text-center border-bottom border-secondary"><h5>HMS</h5><small id="sidebarUser" class="d-block mt-1"></small></div>
+        <nav class="nav flex-column mt-2">
+          <a class="nav-link" href="dashboard.html"><i class="bi bi-speedometer2"></i>Dashboard</a>
+          <a class="nav-link" href="patients.html"><i class="bi bi-people"></i>Patients</a>
+          <a class="nav-link" href="doctors.html"><i class="bi bi-person-badge"></i>Doctors</a>
+          <a class="nav-link" href="appointments.html"><i class="bi bi-calendar-check"></i>Appointments</a>
+          <a class="nav-link" href="medical-records.html"><i class="bi bi-file-medical"></i>Medical Records</a>
+          <a class="nav-link" href="prescriptions.html"><i class="bi bi-capsule"></i>Prescriptions</a>
+          <a class="nav-link" href="billing.html"><i class="bi bi-credit-card"></i>Billing</a>
+          <a class="nav-link active" href="reports.html"><i class="bi bi-graph-up"></i>Reports</a>
+          <a class="nav-link text-danger" href="#" onclick="logout()"><i class="bi bi-box-arrow-left"></i>Logout</a>
+        </nav>
+      </div>
+      <div class="col-md-10 main-content">
+        <h3 class="mb-4">Reports</h3>
+        <div id="alertContainer"></div>
+        <div class="row g-4">
+          <div class="col-md-6">
+            <div class="card">
+              <div class="card-header">Patient Report</div>
+              <div class="card-body" id="patientReport"></div>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="card">
+              <div class="card-header">Appointment Report</div>
+              <div class="card-body" id="apptReport"></div>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="card">
+              <div class="card-header">Revenue Report</div>
+              <div class="card-body" id="revenueReport"></div>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="card">
+              <div class="card-header">Prescription Report</div>
+              <div class="card-body" id="rxReport"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="assets/js/main.js"></script>
+  <script>
+    async function loadReports() {
+      try {
+        const [patRpt, apptRpt, revRpt, rxRpt] = await Promise.all([
+          apiFetch('/reports/patients'),
+          apiFetch('/reports/appointments'),
+          apiFetch('/reports/revenue'),
+          apiFetch('/reports/prescriptions')
+        ]);
+        const ps = patRpt.summary;
+        document.getElementById('patientReport').innerHTML = `
+          <p><strong>Total Patients:</strong> ${ps.total_patients}</p>
+          <p><strong>Male:</strong> ${ps.male_count} | <strong>Female:</strong> ${ps.female_count}</p>
+          <p><strong>Average Age:</strong> ${ps.avg_age ? Math.round(ps.avg_age) : 'N/A'} years</p>
+          <hr><h6>Recent Registrations</h6>
+          <ul class="small">${patRpt.recent.slice(0,5).map(p => `<li>${p.first_name} ${p.last_name} - ${formatDate(p.created_at)}</li>`).join('')}</ul>`;
+        const as = apptRpt.summary;
+        document.getElementById('apptReport').innerHTML = `
+          <p><strong>Total:</strong> ${as.total_appointments}</p>
+          <p><strong>Completed:</strong> ${as.completed} | <strong>Cancelled:</strong> ${as.cancelled} | <strong>No-Show:</strong> ${as.no_show} | <strong>Pending:</strong> ${as.pending}</p>
+          <hr><h6>Daily Count (Last 30 days)</h6>
+          <div class="small">${apptRpt.daily.slice(0,7).map(d => `<span class="me-2">${d.appointment_date}: ${d.count}</span>`).join('')}</div>`;
+        const rs = revRpt.summary;
+        document.getElementById('revenueReport').innerHTML = `
+          <p><strong>Total Bills:</strong> ${rs.total_bills}</p>
+          <p><strong>Total Revenue:</strong> $${parseFloat(rs.total_revenue).toFixed(2)}</p>
+          <p><strong>Collected:</strong> $${parseFloat(rs.total_collected).toFixed(2)} | <strong>Outstanding:</strong> $${parseFloat(rs.outstanding).toFixed(2)}</p>
+          <hr><h6>Monthly Revenue</h6>
+          <div class="small">${revRpt.monthly.slice(0,6).map(m => `<span class="me-3">${m.month}: $${parseFloat(m.revenue).toFixed(2)}</span>`).join('')}</div>`;
+        const xs = rxRpt.summary;
+        document.getElementById('rxReport').innerHTML = `
+          <p><strong>Total Prescriptions:</strong> ${xs.total_prescriptions}</p>
+          <p><strong>Unique Patients:</strong> ${xs.unique_patients} | <strong>Unique Doctors:</strong> ${xs.unique_doctors}</p>
+          <hr><h6>Top 5 Medicines</h6>
+          <ol class="small">${rxRpt.top_medicines.slice(0,5).map(m => `<li>${m.medicine_name} (${m.times_prescribed}x)</li>`).join('')}</ol>`;
+      } catch (e) { showAlert('Failed to load reports: ' + e.message, 'danger'); }
+    }
+    loadReports();
+  </script>
+</body>
+</html>

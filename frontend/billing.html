@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Billing - Hospital Management System</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body onload="requireAuth()">
+  <div class="container-fluid">
+    <div class="row">
+      <div class="col-md-2 sidebar p-0"><div class="p-3 text-white text-center border-bottom border-secondary"><h5>HMS</h5><small id="sidebarUser" class="d-block mt-1"></small></div>
+        <nav class="nav flex-column mt-2">
+          <a class="nav-link" href="dashboard.html"><i class="bi bi-speedometer2"></i>Dashboard</a>
+          <a class="nav-link" href="patients.html"><i class="bi bi-people"></i>Patients</a>
+          <a class="nav-link" href="doctors.html"><i class="bi bi-person-badge"></i>Doctors</a>
+          <a class="nav-link" href="appointments.html"><i class="bi bi-calendar-check"></i>Appointments</a>
+          <a class="nav-link" href="medical-records.html"><i class="bi bi-file-medical"></i>Medical Records</a>
+          <a class="nav-link" href="prescriptions.html"><i class="bi bi-capsule"></i>Prescriptions</a>
+          <a class="nav-link active" href="billing.html"><i class="bi bi-credit-card"></i>Billing</a>
+          <a class="nav-link" href="reports.html"><i class="bi bi-graph-up"></i>Reports</a>
+          <a class="nav-link text-danger" href="#" onclick="logout()"><i class="bi bi-box-arrow-left"></i>Logout</a>
+        </nav>
+      </div>
+      <div class="col-md-10 main-content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+          <h3>Billing & Payment</h3>
+          <button class="btn btn-primary" onclick="openModal('billModal')"><i class="bi bi-plus-lg"></i> Create Bill</button>
+        </div>
+        <div id="alertContainer"></div>
+        <div class="card">
+          <div class="card-body">
+            <div class="table-responsive">
+              <table class="table table-hover" id="billTable"><thead></thead><tbody></tbody></table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="billModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title">Create Bill</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <form id="billForm">
+            <div class="row g-3 mb-3">
+              <div class="col-md-4"><label class="form-label">Patient</label><select class="form-select" id="b_patient"></select></div>
+              <div class="col-md-4"><label class="form-label">Bill Date</label><input type="date" class="form-control" id="b_date" required></div>
+              <div class="col-md-4"><label class="form-label">Discount ($)</label><input type="number" step="0.01" class="form-control" id="b_discount"></div>
+              <div class="col-12"><label class="form-label">Notes</label><textarea class="form-control" id="b_notes" rows="2"></textarea></div>
+            </div>
+            <hr><h6>Bill Items</h6>
+            <div id="billItemsContainer">
+              <div class="row g-2 mb-2 bill-item-row">
+                <div class="col-5"><input type="text" class="form-control form-control-sm" placeholder="Description" name="item_desc"></div>
+                <div class="col-2"><input type="number" class="form-control form-control-sm" placeholder="Qty" name="item_qty" value="1"></div>
+                <div class="col-3"><input type="number" step="0.01" class="form-control form-control-sm" placeholder="Unit Price" name="item_price"></div>
+                <div class="col-1"><button class="btn btn-sm btn-danger" onclick="this.closest('.bill-item-row').remove()"><i class="bi bi-x"></i></button></div>
+              </div>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-primary mt-2" onclick="addBillItemRow()">+ Add Item</button>
+          </form>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button class="btn btn-primary" onclick="saveBill()">Create Bill</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="assets/js/main.js"></script>
+  <script>
+    const columns = [
+      { key: 'bill_id', label: 'Bill #' },
+      { key: 'patient_name', label: 'Patient' },
+      { key: 'bill_date', label: 'Date' },
+      { key: 'total_amount', label: 'Total', render: v => '$' + parseFloat(v || 0).toFixed(2) },
+      { key: 'paid_amount', label: 'Paid', render: v => '$' + parseFloat(v || 0).toFixed(2) },
+      { key: 'payment_status', label: 'Status', render: v => {
+        const map = { unpaid:'danger', partial:'warning', paid:'success', refunded:'secondary' };
+        return `<span class="badge bg-${map[v] || 'secondary'}">${v}</span>`;
+      }}
+    ];
+
+    function addBillItemRow() {
+      const c = document.getElementById('billItemsContainer');
+      const row = document.createElement('div');
+      row.className = 'row g-2 mb-2 bill-item-row';
+      row.innerHTML = `
+        <div class="col-5"><input type="text" class="form-control form-control-sm" placeholder="Description" name="item_desc"></div>
+        <div class="col-2"><input type="number" class="form-control form-control-sm" placeholder="Qty" name="item_qty" value="1"></div>
+        <div class="col-3"><input type="number" step="0.01" class="form-control form-control-sm" placeholder="Unit Price" name="item_price"></div>
+        <div class="col-1"><button class="btn btn-sm btn-danger" onclick="this.closest('.bill-item-row').remove()"><i class="bi bi-x"></i></button></div>`;
+      c.appendChild(row);
+    }
+
+    async function loadBills() {
+      try {
+        const data = await apiFetch('/billing');
+        renderTable(data, columns, 'billTable');
+      } catch (e) { showAlert(e.message, 'danger'); }
+    }
+
+    async function loadPatientSelect() {
+      try {
+        const pats = await apiFetch('/patients');
+        populateSelect('b_patient', pats, 'patient_id', r => `${r.first_name} ${r.last_name}`);
+      } catch (e) { console.error(e); }
+    }
+
+    async function saveBill() {
+      const items = [];
+      document.querySelectorAll('.bill-item-row').forEach(row => {
+        const desc = row.querySelector('[name="item_desc"]').value;
+        if (desc) items.push({
+          description: desc,
+          quantity: parseInt(row.querySelector('[name="item_qty"]').value) || 1,
+          unit_price: parseFloat(row.querySelector('[name="item_price"]').value) || 0
+        });
+      });
+      const body = {
+        patient_id: parseInt(document.getElementById('b_patient').value),
+        bill_date: document.getElementById('b_date').value,
+        discount: parseFloat(document.getElementById('b_discount').value) || 0,
+        notes: document.getElementById('b_notes').value,
+        items
+      };
+      if (!body.patient_id) return showAlert('Select a patient.', 'warning');
+      if (items.length === 0) return showAlert('Add at least one bill item.', 'warning');
+      try {
+        const result = await apiFetch('/billing', { method: 'POST', body: JSON.stringify(body) });
+        closeModal('billModal');
+        showAlert('Bill #' + result.bill_id + ' created. Total: $' + result.total_amount.toFixed(2));
+        loadBills();
+      } catch (e) { showAlert(e.message, 'danger'); }
+    }
+
+    function viewRecord(id) {
+      const amt = prompt('Enter payment amount to record:');
+      if (amt === null) return;
+      const method = prompt('Payment method (cash/card/insurance/online):') || 'cash';
+      apiFetch('/billing/' + id + '/pay', {
+        method: 'PUT',
+        body: JSON.stringify({ paid_amount: parseFloat(amt), payment_method: method, payment_date: new Date().toISOString() })
+      }).then(r => { showAlert('Payment recorded. Status: ' + r.payment_status); loadBills(); })
+        .catch(e => showAlert(e.message, 'danger'));
+    }
+
+    async function deleteRecord(id) {
+      if (!confirm('Delete this bill?')) return;
+      try { await apiFetch('/billing/' + id, { method: 'DELETE' }); showAlert('Bill deleted.'); loadBills(); }
+      catch (e) { showAlert(e.message, 'danger'); }
+    }
+
+    loadBills(); loadPatientSelect();
+  </script>
+</body>
+</html>

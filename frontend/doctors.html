@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Doctors - Hospital Management System</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body onload="requireAuth()">
+  <div class="container-fluid">
+    <div class="row">
+      <div class="col-md-2 sidebar p-0"><div class="p-3 text-white text-center border-bottom border-secondary"><h5>HMS</h5><small id="sidebarUser" class="d-block mt-1"></small></div>
+        <nav class="nav flex-column mt-2">
+          <a class="nav-link" href="dashboard.html"><i class="bi bi-speedometer2"></i>Dashboard</a>
+          <a class="nav-link" href="patients.html"><i class="bi bi-people"></i>Patients</a>
+          <a class="nav-link active" href="doctors.html"><i class="bi bi-person-badge"></i>Doctors</a>
+          <a class="nav-link" href="appointments.html"><i class="bi bi-calendar-check"></i>Appointments</a>
+          <a class="nav-link" href="medical-records.html"><i class="bi bi-file-medical"></i>Medical Records</a>
+          <a class="nav-link" href="prescriptions.html"><i class="bi bi-capsule"></i>Prescriptions</a>
+          <a class="nav-link" href="billing.html"><i class="bi bi-credit-card"></i>Billing</a>
+          <a class="nav-link" href="reports.html"><i class="bi bi-graph-up"></i>Reports</a>
+          <a class="nav-link text-danger" href="#" onclick="logout()"><i class="bi bi-box-arrow-left"></i>Logout</a>
+        </nav>
+      </div>
+      <div class="col-md-10 main-content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+          <h3>Doctor Management</h3>
+          <button class="btn btn-primary" onclick="openModal('doctorModal')"><i class="bi bi-plus-lg"></i> Add Doctor</button>
+        </div>
+        <div id="alertContainer"></div>
+        <div class="card">
+          <div class="card-body">
+            <div class="table-responsive">
+              <table class="table table-hover" id="doctorTable"><thead></thead><tbody></tbody></table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="doctorModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title">Add Doctor</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <form id="doctorForm">
+            <div class="row g-3">
+              <div class="col-md-4"><label class="form-label">Username</label><input type="text" class="form-control" id="d_username" required></div>
+              <div class="col-md-4"><label class="form-label">Full Name</label><input type="text" class="form-control" id="d_fullname" required></div>
+              <div class="col-md-4"><label class="form-label">Email</label><input type="email" class="form-control" id="d_email" required></div>
+              <div class="col-md-4"><label class="form-label">Password</label><input type="password" class="form-control" id="d_password" required></div>
+              <div class="col-md-4"><label class="form-label">License Number</label><input type="text" class="form-control" id="d_license" required></div>
+              <div class="col-md-4"><label class="form-label">Phone</label><input type="tel" class="form-control" id="d_phone"></div>
+              <div class="col-md-4"><label class="form-label">Department</label><select class="form-select" id="d_dept"></select></div>
+              <div class="col-md-4"><label class="form-label">Qualification</label><input type="text" class="form-control" id="d_qualification" required></div>
+              <div class="col-md-4"><label class="form-label">Specialization</label><input type="text" class="form-control" id="d_specialization" required></div>
+              <div class="col-md-4"><label class="form-label">Consultation Fee</label><input type="number" step="0.01" class="form-control" id="d_fee"></div>
+              <div class="col-md-8"><label class="form-label">Available Days</label><input type="text" class="form-control" id="d_days" placeholder="Mon,Wed,Fri"></div>
+            </div>
+          </form>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button class="btn btn-primary" onclick="saveDoctor()">Add Doctor</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="assets/js/main.js"></script>
+  <script>
+    const columns = [
+      { key: 'doctor_id', label: 'ID' },
+      { key: 'full_name', label: 'Name' },
+      { key: 'specialization', label: 'Specialization' },
+      { key: 'dept_name', label: 'Department' },
+      { key: 'phone', label: 'Phone' },
+      { key: 'consultation_fee', label: 'Fee', render: v => '$' + parseFloat(v || 0).toFixed(2) },
+      { key: 'available_days', label: 'Available' }
+    ];
+
+    async function loadDoctors() {
+      try {
+        const data = await apiFetch('/doctors');
+        renderTable(data, columns, 'doctorTable');
+      } catch (e) { showAlert(e.message, 'danger'); }
+    }
+
+    async function loadDepts() {
+      try {
+        const data = await apiFetch('/doctors');
+        const depts = [...new Set(data.map(d => d.dept_name))];
+        const sel = document.getElementById('d_dept');
+        sel.innerHTML = '<option value="">Select Department</option>' + depts.map(d => '<option value="' + d + '">' + d + '</option>').join('');
+      } catch (e) { console.error(e); }
+    }
+
+    async function saveDoctor() {
+      const body = {
+        username: document.getElementById('d_username').value,
+        password: document.getElementById('d_password').value,
+        email: document.getElementById('d_email').value,
+        full_name: document.getElementById('d_fullname').value,
+        dept_id: parseInt(document.getElementById('d_dept').value) || 1,
+        license_number: document.getElementById('d_license').value,
+        qualification: document.getElementById('d_qualification').value,
+        specialization: document.getElementById('d_specialization').value,
+        phone: document.getElementById('d_phone').value,
+        consultation_fee: parseFloat(document.getElementById('d_fee').value) || 0,
+        available_days: document.getElementById('d_days').value
+      };
+      try {
+        await apiFetch('/doctors', { method: 'POST', body: JSON.stringify(body) });
+        closeModal('doctorModal');
+        showAlert('Doctor added successfully!');
+        loadDoctors();
+      } catch (e) { showAlert(e.message, 'danger'); }
+    }
+
+    function viewRecord(id) { showAlert('Doctor ID: ' + id, 'info'); }
+    async function deleteRecord(id) {
+      if (!confirm('Delete this doctor?')) return;
+      try {
+        await apiFetch('/doctors/' + id, { method: 'DELETE' });
+        showAlert('Doctor deleted.');
+        loadDoctors();
+      } catch (e) { showAlert(e.message, 'danger'); }
+    }
+
+    loadDoctors(); loadDepts();
+  </script>
+</body>
+</html>
